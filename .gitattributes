@@ -1,0 +1,2 @@
+# Preserve patch hunk line endings and BOM context used by the legacy hash checks.
+compat/legacy-20261203/fix.patch -text

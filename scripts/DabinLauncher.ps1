@@ -7,6 +7,7 @@ Add-Type -AssemblyName System.Drawing
 $scriptRoot = $PSScriptRoot
 $packageRoot = Split-Path -Parent $scriptRoot
 . (Join-Path $scriptRoot 'LauncherSelection.ps1')
+. (Join-Path $scriptRoot 'LauncherEngine.ps1')
 $selectionPath = Join-Path $packageRoot 'runtime\launcher-selection.json'
 $backgroundPath = Join-Path $packageRoot 'assets\default-launcher-background-960x720.png'
 $script:selectedImage = $null
@@ -183,11 +184,31 @@ function Show-Preview([string]$Path) {
 }
 
 function Invoke-Engine([string]$Action, [string]$Path = $null) {
-  $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $scriptRoot 'dabin-skin.ps1'), '-Action', $Action)
-  if ($Path) { $arguments += @('-ImagePath', $Path) }
-  $result = & powershell.exe @arguments 2>&1 | Out-String
-  return @{ ExitCode = $LASTEXITCODE; Output = $result.Trim() }
+  $choose.Enabled = $false
+  $check.Enabled = $false
+  $restore.Enabled = $false
+  $emptyState.Enabled = $false
+  Set-ApplyEnabled $false
+  try {
+    $result = Invoke-LauncherEngine -PackageRoot $packageRoot -Action $Action -ImagePath $Path
+    $script:lastLog = $result.LogPath
+    if ($result.ExitCode -ne 0) {
+      $result.Output = if ($result.Output -match '调试端口|fetch failed') { '无法连接 Codex 调试端口；点击状态栏查看日志。' }
+        elseif ($result.Output -match '主窗口') { '未发现 Codex 主窗口；点击状态栏查看日志。' }
+        else { '操作未完成；点击状态栏查看完整日志。' }
+    }
+    return $result
+  } finally {
+    $choose.Enabled = $true
+    $check.Enabled = $true
+    $restore.Enabled = $true
+    $emptyState.Enabled = $true
+    Set-ApplyEnabled ([bool]$script:selectedImage)
+  }
 }
+
+$status.Cursor = [Windows.Forms.Cursors]::Hand
+$status.Add_Click({ if ($script:lastLog -and (Test-Path -LiteralPath $script:lastLog)) { Start-Process notepad.exe -ArgumentList ('"' + $script:lastLog + '"') } })
 
 function Select-ThemeImage {
   $dialog = New-Object Windows.Forms.OpenFileDialog

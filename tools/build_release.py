@@ -5,10 +5,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT.parent / "dashuo-theme-center-v2.7.2.zip"
+OUTPUT = ROOT.parent / "dashuo-theme-center-v2.7.3.zip"
 ARCHIVE_ROOT = "dabin-one-click-skin"
 FILES = [
     ".gitignore",
+    ".gitattributes",
     "LICENSE",
     "README.md",
     "SKILL.md",
@@ -24,6 +25,13 @@ FILES = [
     "scripts/dabin-skin.ps1",
     "scripts/DabinLauncher.ps1",
     "scripts/LauncherSelection.ps1",
+    "scripts/LauncherEngine.ps1",
+    "scripts/RepairLegacyLauncher.ps1",
+    "compat/legacy-20261203/README.md",
+    "compat/legacy-20261203/fix.patch",
+    "compat/legacy-20261203/manifest.json",
+    "compat/legacy-20261203/UPSTREAM-LICENSE.txt",
+    "docs/releases/v2.7.3.md",
     "scripts/StartDabinSkin.bat",
     "src/codex-skin.mjs",
 ]

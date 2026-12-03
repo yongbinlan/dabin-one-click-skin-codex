@@ -2,6 +2,8 @@
 
 Windows x64 Codex Desktop 的本地图片换肤 Skill。选择本机图片后，它通过已开启的本机 CDP 回环接口将样式注入当前 Codex 页面；不会改写 Codex 程序文件、`app.asar`、登录状态或账户配置。
 
+**v2.7.3：** 修复背景样式覆盖与新版界面底板遮挡，补齐可点击查看的操作日志和准确退出状态。[下载完整包](https://github.com/yongbinlan/dabin-one-click-skin-codex/releases/tag/v2.7.3) · [更新与验证说明](docs/releases/v2.7.3.md)。使用另一套旧版桌面启动器时，请查看[独立提供的兼容补丁](compat/legacy-20261203/README.md)。
+
 原展示名“大斌 · Codex 换肤”现统一为“大硕主题中心”。仓库地址、Skill 标识 `dabin-one-click-skin`、脚本文件名和调用参数保持兼容；本次不更换底层引擎。
 
 <p align="center">
@@ -61,3 +63,5 @@ scripts/StartDabinSkin.bat
 ## 许可与图片
 
 本仓库的换肤控制器、启动器界面、Skill 文档和样式均为本项目自行实现，采用 [MIT License](LICENSE)。主题图片及默认启动背景请仅在已获得相应授权的范围内使用和再分发；图片素材说明见 [assets/README.md](assets/README.md)。
+
+可选旧版兼容补丁包含第三方代码差异上下文，来源与许可单独保存在 `compat/legacy-20261203/`，不属于上述独立实现声明。

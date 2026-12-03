@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "DabinLauncher.ps1",
+      "beforeSha256": "c77d37fbf5a7f379460b12f9840190a85abd15a8a8c8413813967d50bfece0f2",
+      "afterSha256": "cf1edeb3c6ff5c168938e9436489ff4bead26395ddf9d9dea6eba9aa472e8713"
+    },
+    {
+      "path": "DabinSkin.ps1",
+      "beforeSha256": "df6e634737335b2a45683a902f9ca660cb3d5d7be92c370525b1b4637655771c",
+      "afterSha256": "d960eecfce21ad9d2be5f4ac1a35c7f41d006a3952c6b9d08cd2bbaa7a63a35d"
+    },
+    {
+      "path": "engine/scripts/windows/lib/common.ps1",
+      "beforeSha256": "a942265222e42bb6e5f2c2b677b38e0e6f8aac34809c50b714fbd4bbfffbfea5",
+      "afterSha256": "9539a294c87031e6dd1b1096eb75bd5cf937f82820103fbf8f51bc53419e4ce1"
+    },
+    {
+      "path": "engine/src/windows-runtime.mjs",
+      "beforeSha256": "447300071fa50b7c7cc1f22b92208d48a501654c023e7ed65f6e982da350c341",
+      "afterSha256": "b6d3afdbc09bf15327b2044d1cf0a1a42f2307c552fa2b35b0dc49e4d97b47f6"
+    }
+  ]
+}

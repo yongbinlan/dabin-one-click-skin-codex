@@ -4,6 +4,8 @@
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Console]::OutputEncoding
 $root = Split-Path -Parent $PSScriptRoot
 $cli = Join-Path $root 'src\codex-skin.mjs'
 $node = (Get-Command node.exe -ErrorAction Stop).Source

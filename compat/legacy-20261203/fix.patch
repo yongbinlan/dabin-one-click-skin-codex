@@ -1,0 +1,134 @@
+diff --git a/DabinLauncher.ps1 b/DabinLauncher.ps1
+index 34e22a2..2185233 100644
+--- a/DabinLauncher.ps1
++++ b/DabinLauncher.ps1
+@@ -130,15 +130,55 @@ $choose.Add_Click({
+   $dialog.Dispose()
+ })
+ 
++function Invoke-LauncherApply {
++  $logDir = Join-Path $base 'logs'
++  [void][IO.Directory]::CreateDirectory($logDir)
++  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
++  $script:lastLog = Join-Path $logDir ("apply-$stamp.stdout.log")
++  $errorLog = Join-Path $logDir ("apply-$stamp.stderr.log")
++  $arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $base 'ApplyZoroSkin.ps1') + '" -ImagePath "' + $script:selected + '"'
++  $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput $script:lastLog -RedirectStandardError $errorLog
++  # Retain the Windows process handle so ExitCode remains available after exit.
++  $null = $process.Handle
++  while (-not $process.HasExited) {
++    [Windows.Forms.Application]::DoEvents()
++    Start-Sleep -Milliseconds 100
++    $process.Refresh()
++  }
++  $process.WaitForExit()
++  $code = $process.ExitCode
++  $process.Dispose()
++  $errors = @(Get-Content -LiteralPath $errorLog -Encoding UTF8 -ErrorAction SilentlyContinue)
++  if ($errors.Count) { Add-Content -LiteralPath $script:lastLog -Value $errors -Encoding UTF8 }
++  if ($code -ne 0) {
++    $details = Get-Content -LiteralPath $script:lastLog -Raw -Encoding UTF8
++    $detail = '引擎未完成应用'
++    if ($details -match 'LOCK_HELD') { $detail = '换肤后台正占用操作锁' }
++    elseif ($details -match 'foreign Windows Codex|Win32=') { $detail = '检测到冲突的 Codex 进程' }
++    elseif ($details -match 'fetch failed|CDP_NOT_OWNED|running-no-flag') { $detail = '未能连接 Codex 主窗口' }
++    throw "$detail；点击此处查看日志。"
++  }
++}
++
++$status.Cursor = [Windows.Forms.Cursors]::Hand
++$status.Add_Click({ if ($script:lastLog -and (Test-Path -LiteralPath $script:lastLog)) { Start-Process notepad.exe -ArgumentList ('"' + $script:lastLog + '"') } })
++
+ $apply.Add_Click({
+   if (-not $script:selected) { Set-Status '请先选择一张图片。' 'error'; return }
+   try { [void](Get-LauncherImagePath $script:selected) } catch { $apply.Enabled = $false; Set-Status '图片已不可用，请重新选择。' 'error'; return }
+   Set-Status '正在应用主题，请稍候…' 'working'
+   $apply.Enabled = $false
+-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $base 'ApplyZoroSkin.ps1') -ImagePath $script:selected
+-  if ($LASTEXITCODE -eq 0) { Set-Status '主题已应用。请回到 Codex 查看效果。' 'success' }
+-  else { Set-Status '应用失败。请查看后台日志。' 'error' }
+-  $apply.Enabled = $true
++  $choose.Enabled = $false
++  $restore.Enabled = $false
++  try {
++    Invoke-LauncherApply
++    Set-Status '主题已应用。请回到 Codex 查看效果。' 'success'
++  } catch { Set-Status ('应用失败：' + $_.Exception.Message) 'error' }
++  finally {
++    $apply.Enabled = $true
++    $choose.Enabled = $true
++    $restore.Enabled = $true
++  }
+ })
+ 
+ $restore.Add_Click({
+@@ -184,4 +224,4 @@ if ($SelfTest) {
+ } else {
+   [void]$form.ShowDialog()
+ }
+-$form.Dispose()
+\ No newline at end of file
++$form.Dispose()
+diff --git a/DabinSkin.ps1 b/DabinSkin.ps1
+index c257d70..5a75ebf 100644
+--- a/DabinSkin.ps1
++++ b/DabinSkin.ps1
+@@ -1,5 +1,7 @@
+ ﻿param([string]$ImagePath, [ValidateSet('Apply','Pause','Check','Status')][string]$Action='Apply')
+ $ErrorActionPreference='Stop'
++[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
++$OutputEncoding = [Console]::OutputEncoding
+ try {
+     $engine=Join-Path $PSScriptRoot 'engine'
+     $node=(Get-Command node.exe -ErrorAction Stop).Source
+diff --git a/engine/scripts/windows/lib/common.ps1 b/engine/scripts/windows/lib/common.ps1
+index 4b2d2e8..c965781 100644
+--- a/engine/scripts/windows/lib/common.ps1
++++ b/engine/scripts/windows/lib/common.ps1
+@@ -364,6 +364,17 @@ function Test-HeiGeCodexInternalBackendPath {
+         $binRoot = Join-Path $env:LOCALAPPDATA "OpenAI\Codex\bin"
+         if (Test-HeiGePathWithin -Root $binRoot -Path $full) { return $true }
+     }
++    # The official npm CLI can run alongside Desktop; it is not a second UI.
++    # Match its exact vendor layout, not arbitrary programs called codex.exe.
++    if ($env:APPDATA) {
++        $npmRoot = Join-Path $env:APPDATA 'npm\node_modules\@openai\codex'
++        if (Test-HeiGePathWithin -Root $npmRoot -Path $full) {
++            $relative = $full.Substring($npmRoot.Length).TrimStart('\')
++            if ($relative -match '^(?:node_modules\\@openai\\codex-win32-(?:x64|arm64)\\)?vendor\\(?:x86_64|aarch64)-pc-windows-msvc\\(?:bin|codex)\\codex\.exe$') {
++                return $true
++            }
++        }
++    }
+     return $false
+ }
+ 
+@@ -428,7 +439,7 @@ function Resolve-CodexApp {
+     }
+     $runningWin32 = Select-CodexWin32Path -Paths $win32Evidence
+     if ($storeEvidence.Count -gt 0 -and $runningWin32) {
+-        throw "Codex 运行进程归属不唯一：同时存在 Store 和 Win32 实例。"
++        throw ("Codex 运行进程归属不唯一：同时存在 Store 和 Win32 实例。Win32={0}; Store={1}" -f $runningWin32, ($storeEvidence.Path -join ";"))
+     }
+     $storeNames = @($storeEvidence | ForEach-Object { $_.Package.PackageFullName } | Select-Object -Unique)
+     if ($storeNames.Count -gt 1) { throw "Windows Store 包选择不唯一：存在多个运行中包。" }
+diff --git a/engine/src/windows-runtime.mjs b/engine/src/windows-runtime.mjs
+index eb5c696..c224133 100644
+--- a/engine/src/windows-runtime.mjs
++++ b/engine/src/windows-runtime.mjs
+@@ -54,13 +54,11 @@ foreach ($record in $rawProcesses) {
+   $owner = [pscustomobject]@{ Id = $pidValue; Path = $path; ProcessName = [string]$record.Name }
+   # Codex CLI helpers (app-server, sandbox, and worker processes) are not desktop windows.
+   # Only ChatGPT.exe is a valid Codex Desktop process for this skin controller.
+-  $cliRoot = Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\bin'
+-  $isCliPath = $path.StartsWith($cliRoot + '\', [StringComparison]::OrdinalIgnoreCase)
+-  if ([string]$record.Name -ieq 'codex.exe' -and $isCliPath) {
++  if (Test-HeiGeCodexInternalBackendPath -Path $path) {
+     continue
+   }
+   if (-not (Test-CdpOwnerMatchesApp -Owner $owner -App $app)) {
+-    if ($AppIdentityToken) { throw 'foreign Windows Codex process conflicts with the immutable app identity' }
++    if ($AppIdentityToken) { throw ("foreign Windows Codex process conflicts with the immutable app identity: pid={0}; path={1}; expected={2}" -f $pidValue, $path, $app.InstallPath) }
+     continue
+   }
+   $live = Get-Process -Id $pidValue -ErrorAction SilentlyContinue

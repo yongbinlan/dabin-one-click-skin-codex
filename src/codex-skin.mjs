@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const root = resolve(dirname(scriptPath), '..');
@@ -60,14 +60,16 @@ async function evaluate(target, expression) {
   } finally { socket.close(); }
 }
 
-function injectExpression(state) {
+export const STYLE_REVISION = '2026-12-03';
+
+export function injectExpression(state) {
   const image = `data:${state.image.mime};base64,${state.image.data}`;
-  const css = `:root{color-scheme:dark;background:#07111f!important}html{min-height:100%;background-color:#07111f!important;background-image:linear-gradient(105deg,rgba(5,12,25,.84),rgba(7,17,31,.58)),url("${image}")!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important}body{min-height:100%;background:transparent!important;color:#f4f7fb!important}main,[role="main"],[data-slot="main"],[data-testid="main-content"]{background:rgba(8,18,34,.60)!important;backdrop-filter:blur(12px)}aside,nav,[role="navigation"],[data-slot="sidebar"]{background:rgba(7,17,31,.84)!important;backdrop-filter:blur(16px)}button,input,textarea,select{color:#f4f7fb!important}textarea,input{background-color:rgba(7,17,31,.86)!important;border-color:rgba(148,163,184,.44)!important}[data-message-author-role="user"],[data-testid*="user-message"],.user-message{background:#101827!important;color:#fff!important;border:1px solid rgba(148,163,184,.38)!important}[data-message-author-role="assistant"],[data-testid*="assistant-message"],.assistant-message{background:rgba(8,18,34,.76)!important;color:#f4f7fb!important}`;
-  return `(()=>{const id='dabin-original-skin-style';let style=document.getElementById(id);if(!style){style=document.createElement('style');style.id=id;document.head.appendChild(style)}style.dataset.themeId=${JSON.stringify(state.themeId)};style.textContent=${JSON.stringify(css)};document.documentElement.dataset.dabinSkin=${JSON.stringify(state.themeId)};return{injected:true,themeId:style.dataset.themeId,url:location.href}})()`;
+  const css = `:root{color-scheme:dark;background-color:#07111f!important}html{min-height:100%;background-color:#07111f!important;background-image:linear-gradient(105deg,rgba(5,12,25,.84),rgba(7,17,31,.58)),url("${image}")!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important}body{min-height:100%;background:transparent!important;color:#f4f7fb!important}#root{background:transparent!important}#root [data-app-shell-workspace] > [data-app-shell-surface-backing="true"][aria-hidden="true"]{background:transparent!important}main,[role="main"],[data-slot="main"],[data-testid="main-content"]{background:rgba(8,18,34,.60)!important;backdrop-filter:blur(12px)}aside,nav,[role="navigation"],[data-slot="sidebar"]{background:rgba(7,17,31,.84)!important;backdrop-filter:blur(16px)}button,input,textarea,select{color:#f4f7fb!important}textarea,input{background-color:rgba(7,17,31,.86)!important;border-color:rgba(148,163,184,.44)!important}[data-message-author-role="user"],[data-testid*="user-message"],.user-message{background:#101827!important;color:#fff!important;border:1px solid rgba(148,163,184,.38)!important}[data-message-author-role="assistant"],[data-testid*="assistant-message"],.assistant-message{background:rgba(8,18,34,.76)!important;color:#f4f7fb!important}`;
+  return `(()=>{const id='dabin-original-skin-style';let style=document.getElementById(id);if(!style){style=document.createElement('style');style.id=id;document.head.appendChild(style)}style.dataset.styleRevision=${JSON.stringify(STYLE_REVISION)};style.dataset.themeId=${JSON.stringify(state.themeId)};style.textContent=${JSON.stringify(css)};document.documentElement.dataset.dabinSkin=${JSON.stringify(state.themeId)};return{injected:true,themeId:style.dataset.themeId,url:location.href}})()`;
 }
 
 const removeExpression = `(()=>{document.getElementById('dabin-original-skin-style')?.remove();delete document.documentElement.dataset.dabinSkin;return{removed:true,url:location.href}})()`;
-const inspectExpression = `(()=>{const style=document.getElementById('dabin-original-skin-style');return{injected:Boolean(style),themeId:style?.dataset.themeId||null,url:location.href}})()`;
+export const inspectExpression = `(()=>{const style=document.getElementById('dabin-original-skin-style');return{injected:Boolean(style),themeId:style?.dataset.themeId||null,styleRevision:style?.dataset.styleRevision||null,url:location.href}})()`;
 function isCurrentEnabledTheme(state) {
   const latest = readState();
   return latest.enabled === true &&
@@ -83,7 +85,7 @@ async function inject(state) {
     return { injected: false, skipped: true, reason: 'stale-state' };
   }
   const existing = await evaluate(target, inspectExpression);
-  if (existing?.injected === true && existing.themeId === state.themeId) {
+  if (existing?.injected === true && existing.themeId === state.themeId && existing.styleRevision === STYLE_REVISION) {
     return { ...existing, unchanged: true };
   }
   // Recheck after the asynchronous inspection before writing CSS into Codex.
@@ -115,4 +117,6 @@ async function main() {
   else if (action === 'watch') await watch();
   else throw new Error('用法：check | status | apply <图片路径> | pause | restore');
 }
-main().catch((error) => fail('操作未完成。', error));
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  main().catch((error) => fail('操作未完成。', error));
+}

@@ -15,6 +15,7 @@ description: Create, apply, inspect, pause, or restore a local image skin for Co
 - 用户提供了图片绝对路径时，运行 `scripts/dabin-skin.ps1 -Action Apply -ImagePath <绝对路径>`。
 - 应用前可运行 `-Action Check`；它会验证 Node.js 22+ 与当前 Codex 主窗口的 CDP 连接。
 - 应用后必须运行 `-Action Status`。仅当输出 `mode: active`、`injected: true` 且 `controller: running` 时，才报告主题已生效。
+- 上述状态只证明注入和进程状态；还需检查实际可见背景与文字对比度，不能把 `active` 当成视觉验收。
 - 用户要求临时移除或恢复原生界面时，运行 `-Action Restore`。不要删除 `runtime/` 中的状态文件代替恢复操作。
 
 ## 交互与失败处理
@@ -28,3 +29,7 @@ description: Create, apply, inspect, pause, or restore a local image skin for Co
 图片数据和运行状态仅保存于本技能的 `runtime/` 目录，不能提交到仓库，也不能对外上传。
 
 详细图文说明见 [使用教程](docs/使用教程.md)。
+
+v2.7.3 为新版界面底板提供透明样式，并保留根背景图片。启动器日志写入本机 `logs/`，可点击状态栏打开；日志不纳入发布包。遇到断连时先核对 CDP 端口是否真正开启，普通打开 Codex 不一定带调试参数，不要反复重试代替诊断。
+
+若用户实际使用根目录含 `engine/` 的旧版启动器，读取 [旧版兼容说明](compat/legacy-20261203/README.md)，仅在用户要求修复该部署且文件版本预检通过时使用 `scripts/RepairLegacyLauncher.ps1`。该操作只打代码补丁；运行中的锁与后台需要另行核对，不能删除锁或以同名进程为依据强制结束。不要向本独立引擎目录套用该补丁。
